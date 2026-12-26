@@ -495,7 +495,7 @@ function buildCands() {
   } else {
     // הפלגות: מה ש-Google סימנה כשייט, וגם קטעים שסומנו אחרת (למשל "הליכה") אבל רוב המסלול שלהם בים
     I.google.acts.forEach(a => { if (a.sea === undefined) a.sea = SAIL_RE.test(a.type) ? null : seaShare(a.path); });
-    const isSea = a => !SAIL_RE.test(a.type) && a.sea != null && a.sea >= 0.6;
+    const isSea = a => !SAIL_RE.test(a.type) && !/FLY/.test(a.type) && a.sea != null && a.sea >= 0.6;   // טיסה מעל הים – לא הפלגה
     let acts = I.google.acts.filter(a => I.from ? (localDate(a.end) >= I.from && localDate(a.start) <= (I.to || I.from)) : (SAIL_RE.test(a.type) || isSea(a)));
     // בלי חיפוש תאריכים: קטעים צמודים (עד 30 דק׳ ביניהם) שאחד מהם זוהה לפי המסלול – כנראה אותה הפלגה, שנחתכה. מאחדים
     if (!I.from) {
@@ -503,6 +503,7 @@ function buildCands() {
       asc.forEach(a => { const g = groups[groups.length - 1]; if (g && a.start - Math.max(...g.map(x => x.end)) <= 30 * 60000 && (g.some(isSea) || isSea(a))) g.push(a); else groups.push([a]); });
       acts = groups.map(g => g.length === 1 ? g[0] : { ...mergeActs(g), relabeled: g.filter(isSea).map(x => x.type), merged: g.length }).sort((x, y) => y.start - x.start);
     }
+    I.total = acts.length;
     I.shown = acts.slice(0, 300);
     I.cands = I.shown.map(a => {
       const c = candFor(toJournalTrip(a));
@@ -533,7 +534,7 @@ function showStep2() {
   $('merge-row').classList.toggle('hidden', !I.from);
   const bad = I.kind === 'google' ? I.google.bad : I.bad;
   const total = I.kind === 'google' ? I.google.acts.length : I.trips.length;
-  $('imp-found').textContent = `${I.label}: ${I.kind === 'google' ? (I.from ? `${I.cands.length} קטעים בתאריכים שנבחרו` : `${I.cands.length === 1 ? 'נמצאה הפלגה אחת' : `נמצאו ${I.cands.length} הפלגות`} (מתוך ${total} קטעי תנועה)${I.relabeled ? ` · ${I.relabeled === 1 ? 'אחת מהן' : I.relabeled + ' מהן'} זוהו לפי המסלול בים, אף ש-Google סימנה אחרת` : ''}`) : `${I.cands.length} הפלגות בגיבוי`}${bad ? ` · ${bad} רשומות לא תקינות דולגו` : ''}${I.shown && I.google.acts.length > I.shown.length && I.from ? ' · מוצגים 300 הראשונים – צמצמו את התאריכים' : ''}.`;
+  $('imp-found').textContent = `${I.label}: ${I.kind === 'google' ? (I.from ? `${I.cands.length} קטעים בתאריכים שנבחרו` : `${I.cands.length === 1 ? 'נמצאה הפלגה אחת' : `נמצאו ${I.cands.length} הפלגות`} (מתוך ${total} קטעי תנועה)${I.relabeled ? ` · ${I.relabeled === 1 ? 'אחת מהן' : I.relabeled + ' מהן'} זוהו לפי המסלול בים, אף ש-Google סימנה אחרת` : ''}`) : `${I.cands.length} הפלגות בגיבוי`}${bad ? ` · ${bad} רשומות לא תקינות דולגו` : ''}${I.shown && I.total > I.shown.length ? ' · מוצגים 300 הראשונים – צמצמו את התאריכים' : ''}.`;
   const list = $('imp-list');
   if (!I.cands.length) list.innerHTML = `<p class="empty">${I.kind === 'google' ? (I.from ? 'Google לא רשמה שום תנועה בתאריכים האלה. אפשר להוסיף את ההפלגה ביד.' : 'לא נמצאו קטעים ש-Google סימנה כשייט. נסו חיפוש לפי תאריכים למטה.') : 'אין הפלגות בגיבוי.'}</p>`;
   else list.innerHTML = I.cands.map((c, i) => {
