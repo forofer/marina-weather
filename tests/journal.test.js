@@ -63,7 +63,7 @@ function sailFile(trips) {
   await importFile(fx('timeline-android.json'));
   let R = await rows();
   ok(R.length === 1 && R[0].status === 'חדשה' && R[0].act === 'add', 'נמצאה הפלגה חדשה אחת', JSON.stringify(R));
-  ok(/15:00–17:00/.test(R[0].txt) && /2 ש׳ 0 ד׳/.test(R[0].txt), 'תאריך, שעות ומשך בתצוגה המקדימה', R[0].txt);
+  ok(/15:00–17:00/.test(R[0].txt) && /2 ש׳(?! \d+ ד׳)/.test(R[0].txt), 'תאריך, שעות ומשך בתצוגה המקדימה', R[0].txt);
   ok(!(await J()) || !(await J()).trips.length, 'שום דבר לא נשמר לפני האישור');
   await apply();
   let j = await J();
@@ -114,7 +114,7 @@ function sailFile(trips) {
   console.log('חיפוש לפי תאריך ואיחוד קטעים עם פער');
   await reset();
   await importFile(fx('timeline-android.json'));
-  await p.fill('#d-from', '2026-10-31'); await p.dispatchEvent('#d-from', 'change'); await p.waitForTimeout(150);
+  await p.evaluate(() => { document.getElementById('imp-date').open = true; }); await p.fill('#d-from', '2026-10-31'); await p.dispatchEvent('#d-from', 'change'); await p.waitForTimeout(150);
   R = await rows();
   ok(R.length === 3 && R.filter(r => r.act === 'add').length === 1, 'כל סוגי התנועה בתאריך, רק מה שלא ביבשה מסומן', JSON.stringify(R.map(r => r.act)));
   const walkSel = (await p.$$('#imp-list .imp-row select'))[1];
@@ -310,7 +310,7 @@ function sailFile(trips) {
     { startTime: '2026-07-01T12:00:00+03:00', endTime: '2026-07-01T11:00:00+03:00', activity: { start: 'geo:32.16,34.79', topCandidate: { type: 'sailing' } } },
     { startTime: '2026-07-01T12:00:00+03:00', endTime: '2026-07-01T13:00:00+03:00', activity: { start: 'geo:932.16,34.79', topCandidate: { type: 'sailing' } } }];
   await p.setInputFiles('#file', tmp('evil.json', evil)); await p.waitForSelector('#imp-step2:not(.hidden)');
-  await p.fill('#d-from', '2026-07-01'); await p.dispatchEvent('#d-from', 'change'); await p.waitForTimeout(150);
+  await p.evaluate(() => { document.getElementById('imp-date').open = true; }); await p.fill('#d-from', '2026-07-01'); await p.dispatchEvent('#d-from', 'change'); await p.waitForTimeout(150);
   ok(!(await p.$('#imp-list img')) && !(await p.evaluate(() => window.__x)), 'סוג פעילות מהקובץ לא מוזרק לדף');
   ok(/רשומות לא תקינות דולגו/.test(await p.textContent('#imp-found')), 'רשומה עם סוף לפני התחלה – דולגה ונספרה');
   await p.click('#import-panel [data-close]');

@@ -241,7 +241,7 @@ function renderList() {
         <span class="t-main"><b>${fmtDate(t.start)}</b>
           <span class="t-sub"><bdi dir="ltr" class="nw t-time">${timeRange(t)}</bdi> · ${esc(routeTxt(t, s))}</span>
           <span class="t-nums">${durTxt(s.durMin)} · ${nmTxt(s)}${s.nightMin >= 30 ? ` · ${hrs(s.nightMin)} ש׳ לילה` : ''}</span>
-          <span class="t-src">${SRC_TXT[t.source] || ''}${s.fixed ? ' · תוקן ביד' : ''}</span></span>
+          <span class="t-src">${SRC_TXT[t.source] || ''}${s.fixed && t.source === 'google-timeline' ? ' · תוקן ביד' : ''}</span></span>
         <span class="t-side">${t.source !== 'google-timeline' ? `<span class="t-manual">${ico(t.source === 'plan' ? 'sailboat' : 'book-open', 22)}</span>` : miniPath(s.pts)}${feelBadge(t)}</span>
       </summary>
       <div class="t-body"></div>
@@ -271,7 +271,7 @@ function openTrip(d, showRaw) {
     ${s.fixed && !manual ? `<p class="note-box">${ico('info', 16)}<span><b>תוקן ביד.</b> ${esc(t.fix.note || '')}${t.fix.nm > 0 && s.recNm != null ? ` המפה מראה רק את מה ש-Google רשמה (${s.recNm.toFixed(1)} מייל ימי).` : ''}</span></p>` : ''}
     ${s.suspicious.length ? `<p class="note-box">${ico('info', 16)}<span>${s.suspicious.length === 1 ? 'נקודה חשודה אחת סוננה' : s.suspicious.length + ' נקודות חשודות סוננו'} – קפיצות חד-פעמיות שלא מתאימות למסלול. <button class="btn quiet" data-raw>${showRaw ? 'הסתר' : 'הצג במפה'}</button> <button class="btn quiet" data-noclean>בטל סינון</button></span></p>` : t.clean === false ? `<p class="note-box">${ico('info', 16)}<span>הסינון בוטל – מוצג המסלול המקורי. <button class="btn quiet" data-doclean>החזר סינון</button></span></p>` : ''}
     <div class="t-map" aria-label="מפת המסלול"></div>
-    <p class="src">${manual ? 'הקו המקווקו מחבר בין הנמלים בקו ישר – זה לא המסלול האמיתי.' : `המסלול מציר הזמן של Google.${gaps.length || pieces(s.pts).length > 1 ? ' קו אפור מנוקד = פער שלא נרשם.' : ''}`}</p>
+    <p class="src">${manual ? (s.pts.length > 1 && !s.pts.every(p => p[0] === s.pts[0][0] && p[1] === s.pts[0][1]) ? 'הקו המקווקו מחבר בין הנמלים בקו ישר – זה לא המסלול האמיתי.' : 'הפלגה שנוספה ביד – אין מסלול מ-Google.') : `המסלול מציר הזמן של Google.${gaps.length || pieces(s.pts).length > 1 ? ' קו אפור מנוקד = פער שלא נרשם.' : ''}`}</p>
     <section><h3 class="h3">איך הים הרגיש?</h3>
       <div class="feel" role="group" aria-label="איך הים הרגיש">${FEEL.map((f, i) => `<button type="button" data-feel="${i}" aria-pressed="${n.feel === i}">${f}</button>`).join('')}</div>
       <div class="fields"><label class="wide">הערה<textarea data-note="text" placeholder="מה היה? מה כדאי לזכור לפעם הבאה?" maxlength="4000">${esc(n.text)}</textarea></label></div>
@@ -403,7 +403,7 @@ async function loadWx(t, body) {
   const retry = () => box.querySelector('[data-retry]')?.addEventListener('click', () => { box.innerHTML = wxHtml({ ...t, wx: null }); loadWx(t, body); });
   if (t.wx && !t.wx.error && t.wx.v === 2) return;
   let wx;
-  try { wx = await fetchWx(t); t.wx = wx; persist(); }
+  try { wx = await getWx(t); t.wx = wx; persist(); }
   catch (e) { wx = { error: /fetch|network|load failed/i.test(e.message) ? 'אין חיבור לאינטרנט או שהשרת לא זמין' : e.message }; }
   if (!box.isConnected) return;
   box.innerHTML = wxHtml(wx.error ? { ...t, wx } : t);
@@ -441,7 +441,7 @@ function pastPlans() {
 function renderPlans() {
   const ps = pastPlans();
   $('plans-sec').classList.toggle('hidden', !ps.length);
-  $('plans-sec').innerHTML = ps.map(p => `<div class="card plan-card"><span><b>הפלגתם?</b> תכנית ${fmtDate(p.start)} · <bdi dir="ltr">${fmtTime(p.start)}–${fmtTime(p.end)}</bdi>${p.fc ? ' · עם התחזית ששמרת' : ''}</span>
+  $('plans-sec').innerHTML = ps.map(p => `<div class="card plan-card"><span><b>הפלגתם?</b> תכנית ${fmtDate(p.start)} · <bdi dir="ltr" class="nw">${fmtTime(p.start)}–${fmtTime(p.end)}</bdi>${p.fc ? ' · עם התחזית ששמרת' : ''}</span>
     <span class="j-actions"><button class="btn primary" data-plan-add="${esc(planKey(p))}">הוסף ליומן</button><button class="btn quiet" data-plan-no="${esc(planKey(p))}">לא הפלגנו</button></span></div>`).join('');
   $('plans-sec').querySelectorAll('[data-plan-add]').forEach(b => b.addEventListener('click', () => {
     const p = ps.find(x => planKey(x) === b.dataset.planAdd);
@@ -531,6 +531,7 @@ function showStep2() {
   const I = IMP;
   $('imp-step1').classList.add('hidden'); $('imp-step2').classList.remove('hidden');
   $('imp-date').classList.toggle('hidden', I.kind !== 'google');
+  if (I.from) $('imp-date').open = true;
   $('merge-row').classList.toggle('hidden', !I.from);
   const bad = I.kind === 'google' ? I.google.bad : I.bad;
   const total = I.kind === 'google' ? I.google.acts.length : I.trips.length;
@@ -615,6 +616,7 @@ $('imp-apply').addEventListener('click', () => {
   closePanels();
   renderAll();
   flash(`נוספו ${added}${merged ? `, מוזגו ${merged}` : ''}${updated ? `, עודכנו ${updated}` : ''}.`);
+  bgWx(live());   // מזג האוויר נכנס ליומן ברקע, בלי לחכות שיפתחו כל הפלגה
 });
 
 /* ===================== הוספה ידנית ===================== */
@@ -651,7 +653,7 @@ function initManual() {
     msg.className = 'msg'; msg.textContent = '';
     ['m-date', 'm-t0', 'm-t1', 'm-end-date', 'm-nm', 'm-label', 'm-from-o', 'm-to-o', 'm-via-o'].forEach(id => { $(id).value = ''; });
     $('m-multi').checked = false; $('m-end-date-l').classList.add('hidden');
-    closePanels(); renderAll(); flash('ההפלגה נוספה ✓');
+    closePanels(); renderAll(); flash('ההפלגה נוספה ✓'); bgWx([t]);
     const d = [...document.querySelectorAll('details.jtrip')].find(x => x.dataset.id === t.id);
     if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); }
   });
@@ -692,29 +694,52 @@ function doBackup() {
   J.lastBackup = nowIso(); persist(); renderBackupWarn();
 }
 $('backup').addEventListener('click', doBackup);
+// נתוני מודלים לכל ההפלגות שעוד אין להן (למשל לפני ייצוא, או ברקע אחרי הוספה). עד 3 בקשות במקביל
+// בקשה אחת לכל הפלגה בכל רגע – גם אם פותחים אותה בזמן שהיא נטענת ברקע
+const inflight = new Map();
+function getWx(t) {
+  if (!inflight.has(t.id)) inflight.set(t.id, fetchWx(t).finally(() => inflight.delete(t.id)));
+  return inflight.get(t.id);
+}
+async function ensureWx(trips, onProgress) {
+  const todo = trips.filter(t => !t.deleted && !(t.wx && !t.wx.error && t.wx.v === 2) && stats(t).pts.length);
+  let done = 0, i = 0;
+  const worker = async () => { while (i < todo.length) { const t = todo[i++]; try { t.wx = await getWx(t); } catch (_) {} done++; onProgress && onProgress(done, todo.length); } };
+  await Promise.all([worker(), worker(), worker()]);
+  if (todo.length) persist();
+  return todo.length;
+}
+const bgWx = trips => { ensureWx(trips).then(n => { if (n) renderSummary(); }).catch(() => {}); };
+async function withWx(btn) {
+  const old = btn.innerHTML; btn.disabled = true;
+  await ensureWx(live(), (d, n) => { btn.textContent = `טוען מזג אוויר להפלגות… ${d}/${n}`; });
+  btn.innerHTML = old; btn.disabled = false;
+}
 function logRows() {
   return live().slice().sort((a, b) => tms(a.start) - tms(b.start)).map(t => {
     const s = stats(t), n = t.notes || {}, dm = wxDemand(t), v = vesselOf(t);
     const ws = t.wx?.rows?.map(r => r.wind).filter(x => x != null) || [], wv = t.wx?.rows?.map(r => r.wave).filter(x => x != null) || [];
     return {
-      'תאריך': fmtShort(t.start) + '/' + localDate(t.start).slice(0, 4), 'יציאה': fmtTime(tStart(t)), 'סיום': `${localDate(tEnd(t)) !== localDate(tStart(t)) ? fmtShort(tEnd(t)) + ' ' : ''}${fmtTime(tEnd(t))}`,
+      'תאריך': localDate(t.start), 'יציאה': fmtTime(tStart(t)), 'סיום': `${localDate(tEnd(t)) !== localDate(tStart(t)) ? fmtShort(tEnd(t)) + ' ' : ''}${fmtTime(tEnd(t))}`,
       'כלי שיט': v ? v.name : '', 'מסלול': routeTxt(t, s), 'מייל ימי': s.nm != null ? s.nm.toFixed(1) : '', 'סוג מרחק': DIST_KIND[s.distKind], 'שעות': hrs(s.durMin), 'שעות לילה': hrs(s.nightMin), 'ימים בים': s.days || '',
       'תפקיד': n.role || ROLE_NONE, 'סקיפר': n.skipper || '', 'צוות': n.crew || '',
       'רוח (מודלים)': ws.length ? `${fmt(Math.min(...ws))}–${fmt(Math.max(...ws))} קשר` : '', 'גלים (מודלים)': wv.length ? `עד ${Math.round(Math.max(...wv) * 100)} ס"מ` : '',
       'אופי הים (מודלים)': dm ? dm.t + (dm.partial ? ' (חלקי)' : '') : '', 'איך הרגיש': n.feel != null ? FEEL[n.feel] : '', 'מפרשים': n.sails || '',
       'שעות מנוע': n.engStart || n.engEnd ? `${n.engStart || '?'}–${n.engEnd || '?'}` : '', 'דלק': n.fuel || '', 'תדריך בטיחות': n.safety ? 'כן' : '',
-      'אירועים': n.events || '', 'הערות': n.text || '', 'מקור': SRC_TXT[t.source] + (s.fixed ? ' + תיקון ידני' : '')
+      'אירועים': n.events || '', 'הערות': n.text || '', 'מקור': SRC_TXT[t.source] + (s.fixed && t.source === 'google-timeline' ? ' + תיקון ידני' : '')
     };
   });
 }
 // תא CSV: מרכאות, ומניעת נוסחאות (טקסט שמתחיל ב-= + - @ נפתח באקסל כנוסחה)
 const csvCell = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return `"${x.replace(/"/g, '""')}"`; };
-$('csv').addEventListener('click', () => {
+$('csv').addEventListener('click', async () => {
+  await withWx($('csv'));
   const rows = logRows(); if (!rows.length) return;
   const csv = '\ufeff' + [Object.keys(rows[0]).map(csvCell).join(','), ...rows.map(r => Object.values(r).map(csvCell).join(','))].join('\r\n');
   download(`sailing-log-${new Date().toISOString().slice(0, 10)}.csv`, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 });
-$('print').addEventListener('click', () => {
+$('print').addEventListener('click', async () => {
+  await withWx($('print'));
   const rows = logRows(); if (!rows.length) return;
   const cols = ['תאריך', 'יציאה', 'סיום', 'כלי שיט', 'מסלול', 'מייל ימי', 'שעות', 'שעות לילה', 'תפקיד', 'צוות', 'רוח (מודלים)', 'גלים (מודלים)', 'איך הרגיש', 'אירועים', 'הערות'];
   const st = live().map(stats);

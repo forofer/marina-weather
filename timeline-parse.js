@@ -193,7 +193,7 @@ const fmtTime = t => new Date(t).toLocaleTimeString('he-IL', { timeZone: TL_TZ, 
 const fmtShort = t => new Date(t).toLocaleDateString('he-IL', { timeZone: TL_TZ, day: 'numeric', month: 'numeric' });
 const localDate = t => new Intl.DateTimeFormat('en-CA', { timeZone: TL_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 const localHour = t => +new Intl.DateTimeFormat('en-GB', { timeZone: TL_TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date(t));
-const durTxt = m => { m = Math.max(0, Math.round(m)); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return (d ? `${d === 1 ? 'יום' : d + ' ימים'} ` : '') + (h || d ? `${h} ש׳ ` : '') + `${mm} ד׳`; };
+const durTxt = m => { m = Math.max(0, Math.round(m)); const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return ((d ? `${d === 1 ? 'יום' : d + ' ימים'} ` : '') + (h || (d && mm) ? `${h} ש׳ ` : '') + (mm || (!d && !h) ? `${mm} ד׳` : '')).trim(); };
 const r5 = x => Math.round(x * 1e5) / 1e5;
 // תאריך ושעה מקומיים (ישראל) → ISO
 function localToISO(dateStr, hm) {

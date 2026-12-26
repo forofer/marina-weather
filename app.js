@@ -167,14 +167,22 @@ function renderDecision() {
     return;
   }
   const rows = hs.rows;
-  const scope = `${n.full} · ${isToday ? 'מעכשיו עד ' + bdi(hm(settings.hourTo)) : span(settings.hourFrom, settings.hourTo)}`;
+  const lastH = rows[rows.length - 1].hour;
+  const scope = `${n.full} · ${isToday ? 'מעכשיו עד ' + bdi(hm(lastH)) : span(rows[0].hour, lastH)}${settings.night === false && lastH < settings.hourTo ? ' (עד השקיעה)' : ''}`;
   let why = hs.why;
   if (!why && hs.lvl === 0) why = `${beaufortText(Math.max(...rows.map(r => r.wind ?? 0)))}, ${seaText(Math.max(...rows.map(r => r.wave ?? 0)))}`;
   const { alerts } = dayWarnings(selectedDate, rows);
   const trends = dayTrends(rows);
   const extra = alerts.map(a => `<div class="alert lv${a.lvl}">${ico('triangle-alert', 16)}<span>${a.t}</span></div>`).join('') +
     (trends.length ? `<details class="more dc-more"><summary>עוד על היום</summary><p class="note">${ico('wind', 16)}<span>${trends.join(' · ')}</span></p></details>` : '');
-  el.innerHTML = decisionCard({ lvl: hs.lvl, scope, title: hs.title, why, extra });
+  // תשובת בוקר בשורה: המספרים בחלון המתאים (או בכל השעות כשאין חלון), ולחיצה – לתכנון
+  const qRows = hs.best ? rows.filter(r => r.hour >= hs.best.start && r.hour <= hs.best.end) : rows;
+  const mxq = k => { const v = qRows.map(r => r[k]).filter(isNum); return v.length ? Math.max(...v) : null; };
+  const mnq = k => { const v = qRows.map(r => r[k]).filter(isNum); return v.length ? Math.min(...v) : null; };
+  const quick = hs.lvl === NODATA ? "" : `<span class="dc-quick">${hs.best ? `<b>חלון ${bdi(span(hs.best.start, hs.best.end))}</b> · ` : ''}רוח ${bdi(range(mnq('wind'), mxq('wind')))} · משבים עד ${fmt(mxq('gust'))} · גלים עד ${CM(mxq("wave"))} ס״מ</span>`;
+  const actions = hs.lvl === NODATA ? '' : `<button class="btn${hs.lvl === 0 ? ' primary' : ''}" id="dc-plan">${ico('sailboat', 18)}תכנן הפלגה ${whenWords(selectedDate)}</button>`;
+  el.innerHTML = decisionCard({ lvl: hs.lvl, scope, title: hs.title, why: quick + (why ? `<span class="dc-why-t">${why}</span>` : ''), extra, actions });
+  $('dc-plan')?.addEventListener('click', () => { plan = { ...plan, ...planForDay(selectedDate) }; store.set('local', 'plan_v1', plan); fillPlanForm(); showView('plan'); track('plan-from-brief'); });
 }
 
 // החלון המתאים – נפרד מהתנאים בשעה שנבחרה. כמה חלונות → אפשר לבחור; הארוך ביותר מסומן
@@ -185,7 +193,11 @@ function renderWindow() {
   if (hs.late || hs.lvl === NODATA) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   const head = `<h2 class="sec-h">${isToday ? 'החלון המתאים היום' : 'החלון המתאים ' + whenWords(selectedDate)}</h2>`;
-  if (!hs.wins.length) { el.innerHTML = head + '<p class="muted" style="margin:0">אין ביום הזה רצף של שעות בתוך הספים שלך.</p>'; return; }
+  if (!hs.wins.length) {
+    const seaOnly = hs.rows.every(r => verdict(r).reasons.every(isDemandReason)) && hs.rows.some(r => verdict(r).level === 1);
+    el.innerHTML = head + `<p class="muted" style="margin:0">${seaOnly ? `אין שעות נוחות ביום הזה: הרוח, המשבים והגלים בתוך הספים שלך, אבל הים ${(demandOf(hs.rows) || {}).t === 'ים קשה' ? 'קשה' : 'מאתגר'} לאורך כל השעות.` : 'אין ביום הזה רצף של שעות בתוך הספים שלך.'}</p>`;
+    return;
+  }
   const ssH = sunH(selectedDate, 'sunset');
   const best = hs.best;
   el.innerHTML = head + `<div class="wins">${hs.wins.slice(0, 4).map((w, i) => {
@@ -254,7 +266,7 @@ function renderHourCard() {
     const ss = h < ssH && h + 1 > ssH ? `<span class="ss-mark" title="שקיעה ${sunset}" aria-label="שקיעה ${sunset}">${ico('sunset', 16)}<span>${sunset}</span></span>` : '';
     return chip + ss; }).join('');
   el.innerHTML = `
-    <div class="hc-head"><h2 class="sec-h" id="hc-title">תחזית לשעה ${bdi(hm(r.hour))}${isNow ? ' <span class="hc-now">· השעה הקרובה</span>' : ''}</h2>${pill(v.level, SHORT[v.level])}</div>
+    <div class="hc-head"><h2 class="sec-h" id="hc-title">תחזית לשעה ${bdi(hm(r.hour))}${isNow ? ' <span class="hc-now">· השעה הקרובה</span>' : ''}</h2>${pill(v.level, hourLabel(v, r, SHORT))}</div>
     ${hourMetrics(r)}
     ${extraReasons.filter(x => !isDemandReason(x)).length ? `<p class="hc-why lv${v.level}">${extraReasons.filter(x => !isDemandReason(x)).join(' · ')}</p>` : ''}
     ${demandLine(seaDemand(r))}
@@ -387,7 +399,7 @@ function trendChart(target, rows, { sel = null, onPick = null, dimPast = false, 
     const ss = sunH(rows[0].date, 'sunset'), i0 = rows.findIndex(r => r.date === rows[0].date && r.hour === Math.floor(ss));
     if (i0 >= 0) {
       const x = cx(i0) + cw * (ss - Math.floor(ss));
-      if (x >= left && x <= W - right) g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${yW0}" y2="${yA}" style="stroke:var(--thr)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${(x - 3).toFixed(1)}" y="${yW0 + 11 * fs}" class="thr-l" text-anchor="end">שקיעה ${data.daily[rows[0].date].sunset.slice(11)}</text>`;
+      if (x >= left && x <= W - right) g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${yW0}" y2="${yA}" style="stroke:var(--thr)" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${(x - 3).toFixed(1)}" y="${yA - 4}" class="thr-l" text-anchor="end">שקיעה ${data.daily[rows[0].date].sunset.slice(11)}</text>`;
     }
   }
   // ציר זמן
@@ -501,18 +513,18 @@ function renderTable() {
   h += grp('רוח');
   h += row('רוח (קשר)', r => cell(r, fmtTh(r.wind, 'wind'), ov(r, 'wind')));
   h += row('משבים (קשר)', r => cell(r, fmtTh(r.gust, 'gust'), ov(r, 'gust')));
-  h += row('כיוון רוח', r => cell(r, `${arrowTxt(r.dir)}<span class="sub">${compass(r.dir)}</span>`, '', r.dir != null ? `נושבת ${from8(r.dir)} (${Math.round(r.dir)}°)` : ''));
+  h += row('כיוון רוח', r => cell(r, `${arrowTxt(r.dir)}<span class="sub">${compassHe(r.dir)}</span>`, '', r.dir != null ? `נושבת ${from8(r.dir)} (${Math.round(r.dir)}°)` : ''));
   if (settings.showModels && data.hasModels) {
-    h += `<tr class="mtoggle"><th class="lbl"><button class="btn quiet" id="models-toggle" aria-expanded="${modelsOpen}">${ico('chevron-down', 16)}${modelsOpen ? 'הסתר' : 'הצג'} השוואת מודלים</button></th><td colspan="${cols}"></td></tr>`;
+    h += `<tr class="mtoggle"><th class="lbl"><button class="btn quiet" id="models-toggle" aria-expanded="${modelsOpen}">${ico('chevron-down', 16)}${modelsOpen ? 'הסתר ' : ''}מודלים</button></th><td colspan="${cols}"></td></tr>`;
     if (modelsOpen) for (const m of MODELS) h += row(`${m.name} · רוח/משב`, r => { const v = r.models[m.name]; return cell(r, v ? `${fmt(v.wind)}<span class="sub">/${fmt(v.gust)}</span>` : '–'); }, 'mrow');
   }
   h += grp('ים');
   h += row('<span title="גובה גל משמעותי: הממוצע של השליש הגבוה מהגלים">גלים (ס״מ)</span>', r => cell(r, fmtTh(r.wave, 'wave'), ov(r, 'wave')));
   h += row('מחזור (שנ׳)', r => cell(r, fmt(r.wavePer, 1), (r.wavePer != null && r.wavePer < settings.minPeriod && (r.wave ?? 0) >= settings.maxWave * 0.7) ? ' ov1' : ''));
   // פירוט הים (כיוון, גלי רוח, סוול) – מקופל; הנתונים העיקריים תמיד גלויים
-  h += `<tr class="mtoggle"><th class="lbl"><button class="btn quiet" id="sea-toggle" aria-expanded="${seaOpen}">${ico('chevron-down', 16)}${seaOpen ? 'הסתר' : 'הצג'} פירוט גלים</button></th><td colspan="${cols}"></td></tr>`;
+  h += `<tr class="mtoggle"><th class="lbl"><button class="btn quiet" id="sea-toggle" aria-expanded="${seaOpen}">${ico('chevron-down', 16)}${seaOpen ? 'הסתר ' : ''}פירוט גלים</button></th><td colspan="${cols}"></td></tr>`;
   if (seaOpen) {
-    h += row('כיוון גלים', r => cell(r, `${arrowTxt(r.waveDir)}<span class="sub">${compass(r.waveDir)}</span>`), 'mrow');
+    h += row('כיוון גלים', r => cell(r, `${arrowTxt(r.waveDir)}<span class="sub">${compassHe(r.waveDir)}</span>`), 'mrow');
     h += row('גלי רוח (ס״מ · שנ׳)', r => cell(r, r.ww == null ? '–' : `${CM(r.ww)}<span class="sub">${fmt(r.wwPer, 1)}</span>`), 'mrow');
     h += row('סוול (ס״מ · שנ׳)', r => cell(r, r.sw == null ? '–' : `${CM(r.sw)}<span class="sub">${fmt(r.swPer, 1)}</span>`), 'mrow');
   }
@@ -608,9 +620,11 @@ function planText(p, rows, s, lvl, title) {
   return [
     `⛵ הפלגה ממרינה הרצליה – ${n.full}, \u2066${hm(p.from)}–${p.to === 24 ? '24:00' : hm(p.to)}\u2069${p.course ? ' · ' + course : ''}`,
     `${['✅', '⚠️', '⛔', '❔'][lvl]} ${title || VERDICT[lvl].long} (לפי הספים שהגדרתי)`,
+    lvl > 0 && planReasons(rows, true).length ? `   הסיבה: ${planReasons(rows, true).slice(0, 2).map(x => x.replace(/<[^>]+>/g, '').replace('מעל הסף שלך', 'מעל הסף שלי')).join(' · ')}` : null,
     `🌬️ רוח ${from8(s.md)} ${range(s.wMin, s.wMax)} קשר, משבים עד ${fmt(s.gMax)}`,
+    rows.length > 1 ? `   ביציאה (${hm(rows[0].hour)}): ${fmt(rows[0].wind)} קשר ${from8(rows[0].dir)} · בחזרה (${hm(rows[rows.length - 1].hour)}): ${fmt(rows[rows.length - 1].wind)} קשר ${from8(rows[rows.length - 1].dir)}` : null,
     `🌊 גלים ${cmRange(s.wvMin, s.wvMax).replace(/[\u2066\u2069\u2060]/g, '')} ס"מ, מחזור ${fmt(s.per)} שנ'`,
-    s.dm && s.dm.lvl ? `⚓ אופי הים: ${s.dm.t}${s.dm.d ? ' – ' + s.dm.d : ''}${s.dm.why.length ? ' (' + s.dm.why.slice(0, 2).join(' · ') + ')' : ''}` : null,
+    s.dm && s.dm.lvl ? `⚓ אופי הים: ${s.dm.t}${s.dm.d ? ' – ' + s.dm.d : ''}${s.dm.hour != null && rows.length > 1 ? ` (הקשה ביותר ב-${hm(s.dm.hour)})` : ''}` : null,
     rd.status === 'wet' ? `${rd.thunder ? '⛈️' : '🌧️'} ${plain(rd.text)}` : rd.status === 'missing' ? '❔ אין נתוני גשם לשעות ההפלגה' : null,
     ra.status === 'wet' ? `${ra.thunder ? '⛈️' : '🌧️'} אחרי החזרה: ${plain(ra.text)}` : null,
     `🌡️ ${range(s.tMin, s.tMax)}°C · מים ${fmt(s.sst)}°C`,
@@ -619,9 +633,24 @@ function planText(p, rows, s, lvl, title) {
   ].filter(Boolean).join('\n');
 }
 
+// שעות ברירת מחדל לתכנון יום: היום – מהשעה העגולה הבאה; יום אחר – 10:00. ארבע שעות, ועד השקיעה כשאפשר
+function defaultPlanHours(date) {
+  const nowT = nowLocal(), today = date === nowT.slice(0, 10);
+  let from = today ? Math.max(settings.hourFrom, +nowT.slice(11, 13) + 1) : 10;
+  const ss = Math.floor(sunH(date, 'sunset'));
+  let to = Math.min(from + 4, Math.max(from + 2, ss), 24);
+  if (from >= 23) { from = 22; to = 24; }
+  return { from, to };
+}
+function planForDay(date) {
+  const hs = heroStatus(date);
+  if (!hs.late && hs.best) return { date, from: hs.best.start, to: hs.best.start + Math.min(4, winHours(hs.best)), win: { start: hs.best.start, end: hs.best.end } };
+  return { date, ...defaultPlanHours(date) };
+}
 function fillPlanForm() {
   const dates = weekDates();
-  if (!plan.date || !dates.includes(plan.date)) plan.date = selectedDate && dates.includes(selectedDate) ? selectedDate : dates[0];
+  if (!plan.date || !dates.includes(plan.date)) { plan.date = selectedDate && dates.includes(selectedDate) ? selectedDate : dates[0]; Object.assign(plan, defaultPlanHours(plan.date)); }
+  else if (plan.date === todayStr() && plan.from < +nowLocal().slice(11, 13) && !trips.some(t => t.date === plan.date && t.from === plan.from && t.to === plan.to)) { const d = plan.to - plan.from, h = defaultPlanHours(plan.date); plan.from = h.from; plan.to = Math.min(24, h.from + d); }
   $('p-date').innerHTML = dates.map(d => { const n = dayName(d); return `<option value="${d}">${n.name} ${n.date}</option>`; }).join('');
   $('p-from').innerHTML = [...Array(24).keys()].map(h => `<option value="${h}">${hm(h)}</option>`).join('');
   $('p-to').innerHTML = [...Array(24).keys()].map(h => h + 1).map(h => `<option value="${h}">${h === 24 ? '24:00' : hm(h)}</option>`).join('');
@@ -682,7 +711,7 @@ function renderPlan() {
     thunder: rows.some(r => r.code >= 95), offshore: coastD > 120, dm: demandOf(rows)
   };
   const lvl = planVerdict(rows);
-  const reasons = reasonsByHour(rows, true);
+  const reasons = planReasons(rows, true);
   const extraWarn = [];
   if (s.afterSunset) extraWarn.push(`החזרה אחרי השקיעה (${bdi(sun.sunset.slice(11))})`);
   if (s.beforeSunrise) extraWarn.push(`היציאה לפני הזריחה (${bdi(sun.sunrise.slice(11))})`);
@@ -780,7 +809,7 @@ function renderPlan() {
         <div id="p-trend"></div>
         ${sun ? `<p class="note">${ico('sunset', 16)}<span>${plan.to <= sunsetH ? `השקיעה ב-${bdi(sun.sunset.slice(11))} – ${sunsetH - plan.to < 1 ? Math.round((sunsetH - plan.to) * 60) + ' דקות' : fmt(sunsetH - plan.to, 1).replace(/\.0$/, '') + ' שעות'} אחרי החזרה` : `השקיעה ב-${bdi(sun.sunset.slice(11))} – לפני החזרה; חלק מההפלגה בחושך`}</span></p>` : ''}
         <div class="seg-list" aria-label="המלצת מפרשים">${segs.map(sg => `<div><span class="t">${bdi(sg.label)}</span><span>${lvl > 0 ? sg.t.replace(' – רוח טובה להפלגה', '') : sg.t}</span></div>`).join('')}</div>
-        ${demandLine(s.dm, { label: 'אופי הים בהפלגה' })}
+        ${demandLine(s.dm, { label: s.dm && s.dm.hour != null && rows.length > 1 ? `אופי הים בהפלגה (הקשה ביותר ב-${hm(s.dm.hour)})` : 'אופי הים בהפלגה' })}
         <p class="note">${wxIco(dep.code, isNight(dep), 16)}<span>${range(s.tMin, s.tMax)}° · מים ${fmt(s.sst)}° · ${seaMotionText(s.dm, s.wvMax, s.per)}</span></p>
         <p class="note">${ico('info', 16)}<span>המלצת המפרשים היא הערכה כללית ליאכטה של 12 מ׳ – תלויה בסירה ובצוות.</span></p>
       </section>
@@ -1098,6 +1127,8 @@ function readSettings() {
 document.addEventListener('DOMContentLoaded', async () => {
   const saved = await store.get('sync', 'settings_v3');
   settings = { ...DEFAULTS, ...(saved || {}) };
+  // גרסה 2 של ההגדרות: "לכלול שעות אחרי השקיעה" כבוי כברירת מחדל (הפלגות יום). מוחל פעם אחת על הגדרות ישנות
+  if (saved && !saved.settingsV) { settings.night = false; settings.settingsV = 2; store.set('sync', 'settings_v3', settings); }
   const wl = `https://www.windy.com/${settings.windLat}/${settings.windLon}?${settings.windLat},${settings.windLon},11`;
   $('windy-link').href = wl; $('windy-open').href = windyFull('wind');
   document.querySelectorAll('[data-ico]').forEach(el => { el.innerHTML = ico(el.dataset.ico, +(el.dataset.s || 20)); });

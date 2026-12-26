@@ -144,3 +144,6 @@ details.jtrip[open] > summary { border-bottom: 1px solid var(--line); }
 @media (min-width: 56.25em) { .imp-bar { bottom: 0.75rem; } }
 
 .check.hidden, .hidden.check { display: none !important; }
+
+.imp-list { padding-bottom: 0.5rem; }
+#imp-date > summary { font-weight: 600; }

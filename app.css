@@ -478,7 +478,8 @@ body.modal-open { overflow: hidden; }
 
 /* ===== כותרת תחתונה ===== */
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 1rem 0 0.5rem; font-size: 0.8125rem; color: var(--ink-3); }
-.foot a { color: var(--ink-2); }
+.foot a { color: var(--ink-2); display: inline-block; padding: 0.55rem 0.1rem; }
+.dc-basis .linkish { padding: 0.35rem 0; }
 
 /* ===== מחשב =====
    נקודות השבירה ב-em: כשמגדילים טקסט, המסך "נחשב" צר יותר ומקבל את הפריסה המתאימה */
@@ -518,6 +519,7 @@ body.modal-open { overflow: hidden; }
   .dc-title { font-size: 1.25rem; }
   .plan-form { grid-template-columns: minmax(0, 1fr); }
   .plan-form .f-course { grid-row: auto; grid-column: auto; }
+  .plan-form .f-times { grid-template-columns: minmax(0, 1fr); }
   .day-tab { min-width: 0; padding-inline: 0.4rem; }
   .day-arrow { width: 1.75rem; }
   .hc-head .pill { white-space: normal; }
@@ -549,7 +551,7 @@ body.modal-open { overflow: hidden; }
 .hc-now { color: var(--ink-2); font-weight: 500; font-size: 0.9375rem; }
 .hr.past { color: var(--ink-2); }
 /* שקיעה בסרגל השעות */
-.ss-mark { flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0 0.15rem; color: var(--maybe-ink); font-family: var(--num); font-size: 0.75rem; font-weight: 600; border-inline: 2px dotted var(--thr); border-radius: 4px; }
+.ss-mark { flex: 0 0 auto; white-space: nowrap; min-width: 3.2rem; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0 0.15rem; color: var(--maybe-ink); font-family: var(--num); font-size: 0.75rem; font-weight: 600; border-inline: 2px dotted var(--thr); border-radius: 4px; }
 /* כרטיס החלטה קומפקטי */
 .dc-basis { color: var(--ink-2); font-size: 0.875rem; }
 .dc-more { margin-top: 0.25rem; }
@@ -628,3 +630,8 @@ body.modal-open { overflow: hidden; }
   .dr tbody th { grid-column: 1 / -1; white-space: normal; }
   .dr td::before { content: attr(data-l); display: block; font-size: 0.75rem; color: var(--ink-2); }
 }
+.dc-quick { display: block; font-family: var(--num); font-weight: 600; color: var(--ink); margin-bottom: 0.2rem; }
+.dc-why-t { color: var(--ink-2); }
+/* טקסט מוגדל: התגים בשורת הסיכום נשברים לשורות במקום להרחיב את הדף */
+.sumrow > * { max-width: 100%; }
+.sumrow .pill, .sumrow .chip { white-space: normal; }

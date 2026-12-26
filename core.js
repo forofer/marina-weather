@@ -5,7 +5,7 @@ const DEFAULTS = {
   windLat: 32.165, windLon: 34.785,   // מרינה הרצליה
   waveLat: 32.170, waveLon: 34.760,   // ים פתוח ~2.5 ק"מ מערבית למרינה
   maxWind: 16, maxGust: 22, maxWave: 1.3, minPeriod: 5, seaCharacter: true,
-  hourFrom: 6, hourTo: 21, step: 1, showModels: true, night: true
+  hourFrom: 6, hourTo: 21, step: 1, showModels: true, night: false, settingsV: 2
 };
 const TZ = 'Asia/Jerusalem';
 const CACHE_MAX_AGE = 30 * 60 * 1000; // 30 דקות
@@ -24,6 +24,9 @@ let selectedDate = null;
 
 const fmt = (v, d = 0) => (v == null || Number.isNaN(v)) ? '–' : Number(v).toFixed(d);
 const compass = deg => deg == null ? '' : COMPASS[Math.round(deg / 22.5) % 16];
+// קיצור בעברית (8 כיוונים) – לטבלה, כמו בשאר המסכים
+const COMPASS_HE = ['צ׳', 'צ-מז', 'מז׳', 'ד-מז', 'ד׳', 'ד-מע', 'מע׳', 'צ-מע'];
+const compassHe = deg => deg == null ? '' : COMPASS_HE[Math.round(deg / 45) % 8];
 const VERDICT = [{ t: 'מתאים להפלגה', g: '✓', long: 'כן, מתאים להפלגה' }, { t: 'אפשר, בזהירות', g: '!', long: 'אפשר, אבל בזהירות' }, { t: 'לא מומלץ', g: '✕', long: 'לא מומלץ להפליג' }, { t: 'אין מספיק נתונים', g: '?', long: 'אין מספיק נתונים להמלצה' }];
 // "האם מתאים להפליג מחר?" / "...בשבת?" / "...ביום ראשון?"
 function whenWords(date) {
@@ -144,7 +147,7 @@ function seaDemand(r) {
   const why = [];
   let base = 0;
   const at = (l, t) => { if (l > base) base = l; if (l >= 1 && t) why.push(t); };
-  if (isNum(wHi)) at(wHi >= 20 ? 3 : wHi >= 15 ? 2 : wHi >= 11 ? 1 : 0, split ? `רוח עד ${fmt(wHi)} קשר לפי חלק מהמודלים (${fmt(wLo)}–${fmt(wHi)})` : `רוח ${fmt(wHi)} קשר`);
+  if (isNum(wHi)) at(wHi >= 20 ? 3 : wHi >= 15 ? 2 : wHi >= 11 ? 1 : 0, split ? `רוח עד ${fmt(wHi)} קשר לפי חלק מהמודלים (${fmt(wLo)}–${fmt(wHi)})` : isNum(r.wind) && Math.round(wHi) > Math.round(r.wind) ? `רוח ${fmt(r.wind)}–${fmt(wHi)} קשר (לפי המודלים)` : `רוח ${fmt(wHi)} קשר`);
   if (isNum(r.gust)) at(r.gust >= 26 ? 3 : r.gust >= 20 ? 2 : r.gust >= 17 ? 1 : 0, `משבים ${fmt(r.gust)} קשר`);
   const cm = cmOf(r.wave);
   if (cm != null) at(cm >= 150 ? 3 : cm >= 90 ? 2 : cm >= 50 ? 1 : 0, `גלים ${cm} ס"מ`);
@@ -162,10 +165,34 @@ function seaDemand(r) {
 function demandOf(rows) {
   let best = null, partial = false;
   const miss = new Set();
-  rows.forEach(r => { const d = seaDemand(r); if (!d) return; if (d.partial) { partial = true; d.missing.forEach(m => miss.add(m)); } if (!best || d.lvl > best.lvl) best = d; });
+  rows.forEach(r => { const d = seaDemand(r); if (!d) return; if (d.partial) { partial = true; d.missing.forEach(m => miss.add(m)); } if (!best || d.lvl > best.lvl) best = { ...d, hour: r.hour }; });
   return best && { ...best, partial: partial, missing: [...miss] };
 }
 const isDemandReason = x => /^ים (מאתגר|קשה)/.test(x);
+// תווית קצרה לשעה: כשרק אופי הים מוריד את ההמלצה – שם אופי הים ("ים קשה"), כדי שהתג והטקסט יגידו אותו דבר
+function hourLabel(v, r, short) {
+  if (v.level === 1 && v.reasons.length && v.reasons.every(isDemandReason)) { const d = seaDemand(r); if (d) return d.t; }
+  return short[v.level];
+}
+/* סיבות לתכנית: קודם מה שחורג מהספים שלך (עם הערך והסף), אחר כך שאר האזהרות, ובסוף אופי הים – פעם אחת, ברמה הגבוהה */
+function planReasons(rows, lastIsEnd = false) {
+  const sp = ix => `<bdi dir="ltr">${spanLabel(rows, Math.min(...ix), Math.max(...ix), lastIsEnd)}</bdi>`;
+  const vs = rows.map(verdict), out = [];
+  const thIx = vs.map((v, i) => v.reasons.some(x => /סופת רעמים/.test(x)) ? i : -1).filter(i => i >= 0);
+  if (thIx.length) out.push(`סופת רעמים (${sp(thIx)})`);
+  const over = [];
+  ['gust', 'wind', 'wave'].forEach(k => { let w = null; const ix = []; vs.forEach((v, i) => v.over.forEach(o => { if (o.k === k) { ix.push(i); if (!w || o.v > w.v) w = o; } })); if (w) over.push({ w, ix }); });
+  over.sort((a, b) => b.w.v / b.w.max - a.w.v / a.w.max).forEach(o => out.push(`${overText(o.w)} (${sp(o.ix)})`));
+  const other = new Map();
+  vs.forEach((v, i) => v.reasons.forEach(x => { if (/מעל הסף|סופת רעמים|^חסרים|^ים (מאתגר|קשה)/.test(x)) return; const t = x === 'ים קצר ותלול' ? 'גלים קצרים וצפופים' : x; if (!other.has(t)) other.set(t, []); other.get(t).push(i); }));
+  other.forEach((ix, t) => out.push(`${t} (${sp(ix)})`));
+  const dIx = vs.map((v, i) => v.reasons.some(isDemandReason) ? i : -1).filter(i => i >= 0);
+  if (dIx.length) { const dm = demandOf(dIx.map(i => rows[i])); if (dm) out.push(`${dm.t} (${sp(dIx)})`); }
+  const mIx = vs.map((v, i) => v.missing.length ? i : -1).filter(i => i >= 0);
+  if (mIx.length) out.push(`חסרים נתוני ${[...new Set(mIx.flatMap(i => vs[i].missing))].join(' ו')} (${sp(mIx)})`);
+  return out;
+}
+
 
 function verdict(r) {
   const s = settings;
@@ -222,7 +249,7 @@ function dayVerdict(rows) {
   if (known / n < 0.5) lvl = NODATA;
   else if (red / n > 0.5) lvl = 2;
   else if (green / n >= 0.5 && wins.length) lvl = 0;
-  else if (!wins.length && hazard) lvl = 2;
+  else if (!wins.length && (hazard || red > 0)) lvl = 2;   // אין אף חלון בתוך הספים ויש שעות חמורות – לא 'אפשר'
   else lvl = 1;
   return { lvl, wins, hazard };
 }

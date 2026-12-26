@@ -237,7 +237,7 @@ const clipped = p => p.evaluate(() => {
     const { p, ctx, errs } = await open(b, { data: SM, seaCharacter: true });
     const dl = await txt(p, '#hour-card .demand');
     ok(/אופי הים: ים מאתגר – לסקיפר מיומן וצוות שמכיר את הסירה/.test(dl) && /ים צולב/.test(dl), 'כרטיס השעה: "ים מאתגר – לסקיפר מיומן", עם הסיבה (ים צולב)', dl);
-    ok(/בזהירות/.test(await txt(p, '#hour-card .pill')), 'השעה מסומנת "בזהירות" ולא "מתאים"');
+    ok(/ים מאתגר/.test(await txt(p, '#hour-card .pill')), 'תג השעה אומר "ים מאתגר" – כמו הטקסט שמתחתיו, ולא "מתאים"');
     const wm = await p.$$eval('#hour-card .metric', m => m.map(x => x.innerText.replace(/\s+/g, ' ')));
     ok(/גלים 80 ס״מ/.test(wm[2]), 'גלים מוצגים בס"מ: 80 ס"מ', wm[2]);
     ok(/המודלים: .?9–13/.test(wm[0]), 'הרוח מציגה את טווח המודלים כשהם חלוקים', wm[0]);

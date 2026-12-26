@@ -11,8 +11,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Rubik:wght@500;600&display=swap">
   <link rel="stylesheet" href="lib/leaflet.css">
-  <link rel="stylesheet" href="app.css?v=6.6">
-  <link rel="stylesheet" href="journal.css?v=6.6">
+  <link rel="stylesheet" href="app.css?v=6.7">
+  <link rel="stylesheet" href="journal.css?v=6.7">
 </head>
 <body>
 <div class="app">
@@ -67,12 +67,11 @@
     </div>
     <div id="imp-step2" class="hidden">
       <p class="msg" id="imp-found"></p>
-      <div id="imp-date" class="hidden">
-        <h3 class="h3">הפלגה ש-Google לא זיהתה כשייט?</h3>
+      <details id="imp-date" class="more hidden"><summary>לא מוצאים הפלגה? חיפוש לפי תאריך</summary>
         <p class="hint" style="margin-top:0">בהפלגות ארוכות Google רושמת לפעמים "לא ידוע", "מעבורת" או כמה קטעים. בחרו תאריכים ויוצג כל מה שנרשם בהם.</p>
         <div class="date-row"><label>מתאריך<input type="date" id="d-from"></label><label>עד<input type="date" id="d-to"></label><button type="button" class="btn quiet" id="d-clear">רק שייט</button></div>
         <label class="check hidden" id="merge-row"><input type="checkbox" id="merge"> לאחד את הקטעים שמסומנים "הוסף" להפלגה אחת</label>
-      </div>
+      </details>
       <div class="imp-list" id="imp-list"></div>
       <div class="imp-bar"><p class="msg" id="imp-plan"></p>
       <div class="j-actions"><button class="btn primary" id="imp-apply">הוסף ליומן</button><button class="btn quiet" id="imp-again">קובץ אחר</button></div></div>
@@ -141,9 +140,9 @@
 </div>
 <div id="print-area" aria-hidden="true"></div>
 <script src="lib/leaflet.js"></script>
-<script src="icons.js?v=6.6"></script>
-<script src="core.js?v=6.6"></script>
-<script src="timeline-parse.js?v=6.6"></script>
-<script src="journal.js?v=6.6"></script>
+<script src="icons.js?v=6.7"></script>
+<script src="core.js?v=6.7"></script>
+<script src="timeline-parse.js?v=6.7"></script>
+<script src="journal.js?v=6.7"></script>
 </body>
 </html>
