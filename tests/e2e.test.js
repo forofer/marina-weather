@@ -355,6 +355,16 @@ const clipped = p => p.evaluate(() => {
     ok(await p.isVisible('#settings'), 'החלון לא נסגר עם ערך שגוי');
     await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     ok(await p.evaluate(() => document.activeElement.id === 'settings-btn'), 'בסגירה הפוקוס חוזר לכפתור');
+    // שמירה רגילה: שינוי רוח, גלים בס"מ, וכיבוי "אופי הים"
+    await p.click('#settings-btn'); await p.waitForTimeout(150);
+    await p.fill('#s-maxWind', '18'); await p.fill('#s-maxWave', '110'); await p.uncheck('#s-seaCharacter');
+    await p.click('#settings-save'); await p.waitForTimeout(250);
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('settings_v3')));
+    ok(!(await p.isVisible('#settings')) && saved.maxWind === 18 && Math.abs(saved.maxWave - 1.1) < 1e-9 && saved.seaCharacter === false, 'שמירת הגדרות עובדת: רוח, גלים בס"מ ואופי הים', JSON.stringify(saved));
+    await p.click('#settings-btn'); await p.waitForTimeout(150);
+    ok(await p.inputValue('#s-maxWave') === '110' && !(await p.isChecked('#s-seaCharacter')), 'בפתיחה חוזרת – הערכים שנשמרו');
+    await p.fill('#s-maxWave', '900'); await p.click('#settings-save'); await p.waitForTimeout(150);
+    ok(/ס״מ/.test(await txt(p, '#settings-errors')), 'שגיאת גלים מדברת בס"מ');
     await ctx.close();
   }
 

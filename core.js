@@ -648,7 +648,7 @@ function validateSettings(input, prev = DEFAULTS) {
   const out = { ...prev }, errors = [];
   for (const [k, [lo, hi, label]] of Object.entries(LIMITS)) {
     const v = typeof input[k] === 'number' ? input[k] : parseFloat(input[k]);
-    if (!Number.isFinite(v) || v < lo || v > hi) { errors.push(`${label}: צריך להיות בין ${lo} ל-${hi}`); continue; }
+    if (!Number.isFinite(v) || v < lo || v > hi) { errors.push(k === 'maxWave' ? `${label}: צריך להיות בין ${lo * 100} ל-${hi * 100} ס״מ` : `${label}: צריך להיות בין ${lo} ל-${hi}`); continue; }
     out[k] = (k === 'hourFrom' || k === 'hourTo') ? Math.round(v) : v;
   }
   if (out.maxGust < out.maxWind) errors.push('המשבים לא יכולים להיות נמוכים מהרוח');

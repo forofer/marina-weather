@@ -1087,7 +1087,10 @@ function fillSettings(s) {
 function readSettings() {
   const raw = {};
   FIELDS.forEach(f => raw[f] = $('s-' + f).value);
+  // הגלים מוזנים בס"מ ונשמרים במטרים
+  raw.maxWave = $('s-maxWave').value === '' ? '' : String(+$('s-maxWave').value / 100);
   raw.step = $('s-step').value; raw.showModels = $('s-showModels').checked; raw.night = $('s-night').checked;
+  raw.seaCharacter = $('s-seaCharacter').checked;
   return validateSettings(raw, settings);
 }
 
