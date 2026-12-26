@@ -101,7 +101,8 @@ details.jtrip[open] > summary { border-bottom: 1px solid var(--line); }
 .imp-row .meta { display: flex; flex-direction: column; min-width: 0; }
 .imp-row .meta b { font-family: var(--num); font-weight: 600; }
 .imp-row .meta small { color: var(--ink-2); font-size: 0.8125rem; }
-.imp-row svg { width: 5rem; height: 3.2rem; background: var(--surface-2); border-radius: 6px; grid-row: span 2; }
+.imp-row > svg { width: 5rem; height: 3.2rem; background: var(--surface-2); border-radius: 6px; grid-row: span 2; }
+.imp-row .relab .ico { width: 14px; height: 14px; flex: none; }
 .imp-row select { grid-column: 1; justify-self: start; min-height: 2.5rem; width: auto; }
 .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0 0.45rem; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); margin-inline-start: 0.3rem; }
 .badge.new { background: var(--go-soft); color: var(--go-ink); }
@@ -141,3 +142,5 @@ details.jtrip[open] > summary { border-bottom: 1px solid var(--line); }
 .imp-bar { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); z-index: 5; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-s); padding: 0.5rem 0.7rem; box-shadow: var(--shadow); }
 .imp-bar .msg { margin: 0 0 0.4rem; font-weight: 500; }
 @media (min-width: 56.25em) { .imp-bar { bottom: 0.75rem; } }
+
+.check.hidden, .hidden.check { display: none !important; }
